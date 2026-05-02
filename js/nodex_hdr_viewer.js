@@ -18,6 +18,7 @@ uniform sampler2D u_texture;
 uniform float u_exposure;
 uniform float u_gamma;
 uniform int u_channel; // 0=RGB, 1=R, 2=G, 3=B, 4=A, 5=Luma
+uniform bool u_false_color;
 varying vec2 v_texcoord;
 
 float srgb(float v) {
@@ -38,12 +39,24 @@ void main() {
         rgb = vec3(luma);
     }
 
-    if (u_gamma < 0.0) {
-        rgb = vec3(srgb(clamp(rgb.r, 0.0, 1.0)),
-                   srgb(clamp(rgb.g, 0.0, 1.0)),
-                   srgb(clamp(rgb.b, 0.0, 1.0)));
+    if (u_false_color) {
+        float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        if (l > 1.0) rgb = vec3(1.0, 0.0, 0.0); // Red
+        else if (l > 0.8) rgb = vec3(1.0, 0.5, 0.0); // Orange
+        else if (l > 0.6) rgb = vec3(1.0, 1.0, 0.0); // Yellow
+        else if (l > 0.45) rgb = vec3(0.5, 0.5, 0.5); // Light Gray
+        else if (l > 0.35) rgb = vec3(0.0, 1.0, 0.0); // Green
+        else if (l > 0.2) rgb = vec3(0.0, 1.0, 1.0); // Cyan
+        else if (l > 0.05) rgb = vec3(0.0, 0.0, 1.0); // Blue
+        else rgb = vec3(0.5, 0.0, 0.5); // Purple
     } else {
-        rgb = pow(max(rgb, 0.0), vec3(1.0 / u_gamma));
+        if (u_gamma < 0.0) {
+            rgb = vec3(srgb(clamp(rgb.r, 0.0, 1.0)),
+                       srgb(clamp(rgb.g, 0.0, 1.0)),
+                       srgb(clamp(rgb.b, 0.0, 1.0)));
+        } else {
+            rgb = pow(max(rgb, 0.0), vec3(1.0 / u_gamma));
+        }
     }
 
     gl_FragColor = vec4(rgb, 1.0);
@@ -161,6 +174,17 @@ app.registerExtension({
                         srgbBtn.style.borderRadius = "3px";
                         srgbBtn.style.cursor = "pointer";
                         let srgbOn = false;
+
+                        // False Color Button
+                        const fcBtn = document.createElement("button");
+                        fcBtn.innerText = "False Color";
+                        fcBtn.style.background = "#333";
+                        fcBtn.style.color = "#ccc";
+                        fcBtn.style.border = "1px solid #444";
+                        fcBtn.style.padding = "2px 6px";
+                        fcBtn.style.borderRadius = "3px";
+                        fcBtn.style.cursor = "pointer";
+                        let fcOn = false;
                         
                         // Channel Select
                         const chSelect = document.createElement("select");
@@ -191,6 +215,7 @@ app.registerExtension({
                         controlsDiv.appendChild(gVal);
                         controlsDiv.appendChild(resetBtn);
                         controlsDiv.appendChild(srgbBtn);
+                        controlsDiv.appendChild(fcBtn);
                         controlsDiv.appendChild(chSelect);
                         
                         container.appendChild(controlsDiv);
@@ -204,6 +229,8 @@ app.registerExtension({
                         domWidget.gVal = gVal;
                         domWidget.srgbBtn = srgbBtn;
                         domWidget.srgbOn = srgbOn;
+                        domWidget.fcBtn = fcBtn;
+                        domWidget.fcOn = fcOn;
                         domWidget.chSelect = chSelect;
                         domWidget.imgWidth = 1;
                         domWidget.imgHeight = 1;
@@ -275,6 +302,7 @@ app.registerExtension({
                             gl.uniform1f(gl.getUniformLocation(prog, "u_exposure"), parseFloat(evInput.value));
                             gl.uniform1f(gl.getUniformLocation(prog, "u_gamma"), domWidget.srgbOn ? -1.0 : parseFloat(gInput.value));
                             gl.uniform1i(gl.getUniformLocation(prog, "u_channel"), parseInt(chSelect.value));
+                            gl.uniform1i(gl.getUniformLocation(prog, "u_false_color"), domWidget.fcOn ? 1 : 0);
                             
                             gl.activeTexture(gl.TEXTURE0);
                             gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -299,6 +327,13 @@ app.registerExtension({
                             srgbBtn.style.background = domWidget.srgbOn ? "#e8a020" : "#333";
                             srgbBtn.style.color = domWidget.srgbOn ? "#111" : "#ccc";
                             gInput.disabled = domWidget.srgbOn;
+                            render();
+                        };
+                        
+                        fcBtn.onclick = () => {
+                            domWidget.fcOn = !domWidget.fcOn;
+                            fcBtn.style.background = domWidget.fcOn ? "#e82020" : "#333";
+                            fcBtn.style.color = domWidget.fcOn ? "#fff" : "#ccc";
                             render();
                         };
                         chSelect.onchange = render;

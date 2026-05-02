@@ -48,6 +48,30 @@ class NodexSyntheticHDRExpansion:
         
         return (torch.from_numpy(out),)
 
+class NodexHDRExposureAdjust:
+    """
+    Mathematically adjusts the exposure of an image tensor by multiplying its RGB channels by 2.0 ^ EV.
+    """
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "ev_adjust": ("FLOAT", {"default": 0.0, "min": -20.0, "max": 20.0, "step": 0.1}),
+            },
+        }
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("image",)
+    FUNCTION = "adjust"
+    CATEGORY = "image/HDR"
+
+    def adjust(self, image: torch.Tensor, ev_adjust: float):
+        multiplier = 2.0 ** ev_adjust
+        out = image.clone()
+        out[..., :3] = out[..., :3] * multiplier
+        return (out,)
+
 class NodexExposureBracketMerge:
     """
     Takes a batch of images and their corresponding EV values and merges them into a 32-bit HDR tensor
@@ -158,9 +182,11 @@ NODE_CLASS_MAPPINGS = {
     "VispyEXRViewer": VispyEXRViewer,
     "NodexSyntheticHDRExpansion": NodexSyntheticHDRExpansion,
     "NodexExposureBracketMerge": NodexExposureBracketMerge,
+    "NodexHDRExposureAdjust": NodexHDRExposureAdjust,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "VispyEXRViewer": "Nodex HDR Viewer 🎨",
     "NodexSyntheticHDRExpansion": "Synthetic HDR Expansion 🚀",
     "NodexExposureBracketMerge": "Exposure Bracket Merge 📸",
+    "NodexHDRExposureAdjust": "HDR Exposure Adjust 💡",
 }
